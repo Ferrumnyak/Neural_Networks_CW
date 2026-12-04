@@ -45,6 +45,7 @@ def locality(masks):
     squared_norm = (COORDINATES**2).sum(axis=1)
     radius = (flat @ squared_norm) / counts - (centroid**2).sum(axis=1)
     population_radius = COORDINATES.var(axis=0).sum()
+    # У случайной выборки из разных пикселей разброс зависит от её размера.
     expected = population_radius * 784 / 783 * (degree - 1) / counts
     score = np.full(len(flat), np.nan)
     valid = degree >= 2

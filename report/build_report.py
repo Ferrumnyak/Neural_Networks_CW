@@ -18,6 +18,12 @@ from reportlab.platypus import Image, KeepTogether, PageBreak, Paragraph, Simple
 
 TITLE = "Прореживание нейронной сети и структура сохранившихся связей"
 AUTHORS = "Бадертдинов Дильназ, Железняк Николай, Хомякова Ксения"
+COVER_HEADERS = (
+    "МИНИСТЕРСТВО ТРАНСПОРТА РОССИЙСКОЙ ФЕДЕРАЦИИ",
+    "ФЕДЕРАЛЬНОЕ ГОСУДАРСТВЕННОЕ АВТОНОМНОЕ ОБРАЗОВАТЕЛЬНОЕ",
+    "УЧРЕЖДЕНИЕ ВЫСШЕГО ОБРАЗОВАНИЯ",
+    "«РОССИЙСКИЙ УНИВЕРСИТЕТ ТРАНСПОРТА», РУТ (МИИТ)",
+)
 FASHION_SOURCE = "https://github.com/zalandoresearch/fashion-mnist"
 FASHION_PAPER = "https://arxiv.org/abs/1708.07747"
 PRUNING_PAPER = "https://proceedings.mlr.press/v162/pellegrini22a.html"
@@ -58,11 +64,7 @@ def cover(canvas, _doc):
         canvas.setFont("Times-Bold-Cyr" if bold else "Times-Cyr", 14)
         canvas.drawCentredString(304.5, HEIGHT - top - 12, text)
 
-    headers = ["МИНИСТЕРСТВО ТРАНСПОРТА РОССИЙСКОЙ ФЕДЕРАЦИИ",
-               "ФЕДЕРАЛЬНОЕ ГОСУДАРСТВЕННОЕ АВТОНОМНОЕ ОБРАЗОВАТЕЛЬНОЕ",
-               "УЧРЕЖДЕНИЕ ВЫСШЕГО ОБРАЗОВАНИЯ",
-               "«РОССИЙСКИЙ УНИВЕРСИТЕТ ТРАНСПОРТА», РУТ (МИИТ)"]
-    for i, text in enumerate(headers):
+    for i, text in enumerate(COVER_HEADERS):
         center(74.3 + i * 18.75, text, bold=True)
     center(205.4, "АКАДЕМИЯ «ВЫСШАЯ ИНЖЕНЕРНАЯ ШКОЛА»")
     center(280.1, "КУРСОВАЯ РАБОТА", bold=True)
@@ -108,6 +110,9 @@ class Report:
     def page(self, heading):
         if len(self.story) > 1:
             self.story.append(PageBreak())
+        self.section(heading)
+
+    def section(self, heading):
         self.story.append(Paragraph(heading, self.heading))
 
     def text(self, *paragraphs):
@@ -267,7 +272,7 @@ def results(report, config, summary):
     )
 
 
-def conclusion(report, summary, archive_name, code_url):
+def conclusion(report, summary, archive_note, code_url):
     dense, final = summary["stages"][0], summary["stages"][-1]
     local_peak = max(summary["stages"], key=lambda row: row["locality"]["mean"])
     last_scratch = summary["comparisons"][-1]["test_accuracy"]["mean"]
@@ -277,17 +282,24 @@ def conclusion(report, summary, archive_name, code_url):
         f"Связи первого слоя становились компактнее до {percent(local_peak['sparsity'])} нулей, затем эффект ослабевал. Средний наклон за весь диапазон остаётся положительным. Доля связей в лучшем окне 5×5 при этом росла. На L влияют все сохранившиеся связи, в том числе далёкие от центра. Доля связей в окне зависит и от их общего числа. Часть эффекта может объясняться положением объектов в кадре, потому что случайный эталон выбирает и пиксели фона.",
         "В сравнении со свёрткой прореженные веса остаются нерегулярными и чаще выходят за пределы одного окна 5×5. Смысл сходства — пространственная компактность части связей. В свёртке эта компактность задаётся архитектурой, а в MLP проявляется в результате обучения и отбора связей. Для экономии памяти или ускорения потребуется отдельное разреженное представление и соответствующие операции.",
     )
-    report.story.append(Paragraph("Приложение", report.heading))
+    report.section("Приложение")
     if code_url:
         report.text(f"Код, результаты, описание запуска и чекпойнт доступны в каталоге {link(code_url, 'Материалы курсовой работы')}.")
-    if archive_name:
-        archive_name = escape(archive_name)
-        report.text(f"Вложение <b>{archive_name}</b> содержит код, инструкцию запуска, чекпойнт, таблицы и рисунки. ZIP также предоставляется отдельным файлом. Чтобы извлечь его из PDF, откройте список вложений в программе для чтения PDF.")
+    if archive_note:
+        report.text(archive_note)
     report.text(
         "Эксперимент запускается командой <b>python experiment.py --output reproduced</b>, графики — командой <b>python analysis.py --results reproduced</b>. Инструкции в README.md. Fashion-MNIST загружается из официального репозитория. <b>model.load_checkpoint</b> восстанавливает модель и параметры нормализации из файла <b>results/best_model.pt</b>.",
         f"[1] Xiao H., Rasul K., Vollgraf R. Fashion-MNIST: a Novel Image Dataset for Benchmarking Machine Learning Algorithms, 2017. {link(FASHION_PAPER, 'arXiv:1708.07747')}.",
         f"[2] Pellegrini F., Biroli G. Neural Network Pruning Denoises the Features and Makes Local Connectivity Emerge in Visual Tasks. ICML, PMLR 162, 2022, с. 17601–17626. {link(PRUNING_PAPER, 'Статья в PMLR')}.",
     )
+
+
+def write_content(report, directory, archive_note, code_url):
+    config, selection, summary = [json.loads((directory / name).read_text(encoding="utf-8"))
+                                  for name in ("config.json", "selection.json", "summary.json")]
+    methods(report, config, selection)
+    results(report, config, summary)
+    conclusion(report, summary, archive_note, code_url)
 
 
 def main():
@@ -302,12 +314,13 @@ def main():
     pdfmetrics.registerFont(TTFont("Times-Bold-Cyr", str(args.fonts / "timesbd.ttf")))
     pdfmetrics.registerFontFamily("Times-Cyr", normal="Times-Cyr", bold="Times-Bold-Cyr")
 
-    config, selection, summary = [json.loads((args.results / name).read_text(encoding="utf-8"))
-                                  for name in ("config.json", "selection.json", "summary.json")]
     report = Report(args.results / "figures")
-    methods(report, config, selection)
-    results(report, config, summary)
-    conclusion(report, summary, args.archive.name if args.archive else None, args.code_url)
+    note = None
+    if args.archive:
+        note = (f"Вложение <b>{escape(args.archive.name)}</b> содержит код, инструкцию запуска, чекпойнт, "
+                "таблицы и рисунки. ZIP также предоставляется отдельным файлом. Чтобы извлечь его из PDF, "
+                "откройте список вложений в программе для чтения PDF.")
+    write_content(report, args.results, note, args.code_url)
     args.output.parent.mkdir(parents=True, exist_ok=True)
 
     buffer = io.BytesIO()

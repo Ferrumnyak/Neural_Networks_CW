@@ -46,7 +46,16 @@ print(checkpoint["seed"], checkpoint["step"], accuracy(model, data["test"]))
 
 ## Отчёт
 
-Основной отчёт — `output/pdf/coursework.pdf`. В PDF вложен ZIP с материалами. Сценарий `report/build_report.py` собирает отчёт из `results/summary.json`, графиков и таблицы подбора. Для повторной сборки на Windows установите пакеты из `report/requirements.txt` и выполните `python report/build_report.py`. Параметр `--archive submission.zip` добавляет вложение, `--code-url` добавляет ссылку на общий каталог, если он появится.
+Отчёт для сдачи — `output/pdf/coursework.pdf`, редактируемая версия — `output/word/coursework.docx`. Код, чекпойнт, таблицы и графики лежат в `submission.zip`. Этот же архив вложен в PDF.
+
+Для пересборки установите пакеты из `report/requirements.txt` и запустите команды из корня проекта.
+
+```powershell
+python report/build_report.py --archive submission.zip
+python report/build_word.py --archive submission.zip
+```
+
+Обе версии собираются из одних и тех же результатов. Если появится общий каталог материалов, параметр `--code-url` добавит ссылку на него в приложение к отчёту.
 
 ## Как объяснить основные шаги
 

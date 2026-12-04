@@ -3,8 +3,6 @@
 /.venv/
 __pycache__/
 *.pyc
-/AGENTS.md
-/обо мне.md
 /NN_2026_2027_projects (2).pdf
 /Документ.pdf
 /results/runs/
